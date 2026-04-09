@@ -3,26 +3,50 @@
 #include <conio.h>
 #include <iostream>
 
+using namespace std;
+
 Game::Game(int w, int h) : width(w), height(h), renderer(w, h), food(w, h) {
     score = 0;
     isGameOver = false;
     isPaused = false;
-    isStarted = false;  // 初始未开始
+    isStarted = false;
+    
+    difficultyLevel = 1;
+    moveCounter = 0;
+    moveThreshold = 8;
+}
+
+void Game::updateDifficulty() {
+    int newLevel = score / 50 + 1;
+    if (newLevel > 10) newLevel = 10;
+    
+    if (newLevel != difficultyLevel) {
+        difficultyLevel = newLevel;
+        
+        if (difficultyLevel == 1) moveThreshold = 8;
+        else if (difficultyLevel == 2) moveThreshold = 7;
+        else if (difficultyLevel == 3) moveThreshold = 6;
+        else if (difficultyLevel == 4) moveThreshold = 5;
+        else if (difficultyLevel == 5) moveThreshold = 4;
+        else if (difficultyLevel == 6) moveThreshold = 3;
+        else if (difficultyLevel == 7) moveThreshold = 2;
+        else moveThreshold = 1;
+    }
 }
 
 void Game::reset() {
-    // 重置蛇
     snake = Snake();
-    // 重置食物
     food = Food(width, height);
     food.generate(snake);
-    // 重置分数
     score = 0;
-    // 重置状态
+    difficultyLevel = 1;
+    moveCounter = 0;
+    moveThreshold = 8;
     isGameOver = false;
     isPaused = false;
     isStarted = false;
-    while (_kbhit()){
+    
+    while (_kbhit()) {
         _getch();
     }
 }
@@ -34,17 +58,15 @@ void Game::handleInput() {
         isGameOver = true;
     }
     
-    // 游戏未开始时，按方向键开始游戏
     if (!isStarted) {
         Direction dir = input.getDirection();
         if (dir != Direction::STOP) {
-            isStarted = true;  // 开始游戏
-            snake.changeDirection(dir);  // 设置初始方向
+            isStarted = true;
+            snake.changeDirection(dir);
         }
-        return;  // 未开始时不处理其他游戏逻辑
+        return;
     }
     
-    // 游戏开始后的输入处理
     if (input.isPausePressed()) {
         isPaused = !isPaused;
     }
@@ -59,40 +81,48 @@ void Game::handleInput() {
     
     Direction dir = input.getDirection();
     if (dir != Direction::STOP && !isPaused) {
-        snake.changeDirection(dir);
+        Direction currentDir = snake.getDirection();
+        if ((dir == Direction::LEFT && currentDir != Direction::RIGHT) ||
+            (dir == Direction::RIGHT && currentDir != Direction::LEFT) ||
+            (dir == Direction::UP && currentDir != Direction::DOWN) ||
+            (dir == Direction::DOWN && currentDir != Direction::UP)) {
+            snake.changeDirection(dir);
+        }
     }
 }
 
 void Game::update() {
     if (!isStarted || isPaused || isGameOver) return;
     
-    // 检查是否吃到食物
-    Point head = snake.getHead();
-    Point foodPos = food.getPosition();
-    bool ateFood = (head.x == foodPos.x && head.y == foodPos.y);
+    moveCounter++;
     
-    // 移动蛇
-    snake.move(ateFood);
-    
-    // 如果吃到食物，增加分数并生成新食物
-    if (ateFood) {
-        score += 10;
-        food.generate(snake);
+    if (moveCounter >= moveThreshold) {
+        moveCounter = 0;
+        
+        Point head = snake.getHead();
+        Point foodPos = food.getPosition();
+        bool ateFood = (head.x == foodPos.x && head.y == foodPos.y);
+        
+        snake.move(ateFood);
+        
+        if (ateFood) {
+            score += 10;
+            updateDifficulty();
+            food.generate(snake);
+        }
+        
+        checkCollisions();
     }
-    
-    checkCollisions();
 }
 
 void Game::checkCollisions() {
     Point head = snake.getHead();
     
-    // 墙体碰撞检测
-    if (head.x <= 0 || head.x >= width - 1 || head.y <= 0 || head.y >= height - 1) {
+    if (head.x <= 0 || head.x >= width -  1 || head.y <= 0 || head.y >= height - 1) {
         isGameOver = true;
         return;
     }
     
-    // 自身碰撞检测
     if (snake.checkSelfCollision()) {
         isGameOver = true;
         return;
@@ -109,9 +139,11 @@ void Game::saveGame() {
     state.height = height;
     
     if (SaveSystem::saveGame(state)) {
-        // 显示保存提示（在控制台角落）
-        std::cout << "\nGame Saved!";
-        Sleep(500);
+        cout << "\n□  游戏已保存！                      □";
+        Sleep(800);
+    } else {
+        cout << "\n□  保存失败！                        □";
+        Sleep(800);
     }
 }
 
@@ -120,62 +152,124 @@ void Game::loadGame() {
     if (SaveSystem::loadGame(state)) {
         snake.setBody(state.snakeBody);
         snake.setDirection(static_cast<Direction>(state.direction));
-        food.setPosition(state.food.x, state.food.y);  // 现在可以使用了
+        food.setPosition(state.food.x, state.food.y);
         score = state.score;
         width = state.width;
         height = state.height;
         isStarted = true;
         isPaused = false;
-        std::cout << "\nGame Loaded!";
-        Sleep(500);
+        isGameOver = false;
+        updateDifficulty();
+        moveCounter = 0;
+        
+        cout << "\n□  游戏已加载！                      □";
+        Sleep(800);
+    } else {
+        cout << "\n□  没有找到存档文件！                □";
+        Sleep(800);
     }
 }
 
 void Game::run() {
-    const int frameDelay = 100;
+    system("if not exist saves mkdir saves");
     
-    while (!isGameOver) {
+    const int FRAMES_PER_SECOND = 20;
+    const int SKIP_TICKS = 1000 / FRAMES_PER_SECOND;
+    DWORD next_Game_Tick = GetTickCount();
+    int sleep_Time = 0;
+    
+    while (!isGameOver)
+    {
         handleInput();
         update();
+        renderer.render(snake, food, score, isPaused, difficultyLevel, moveThreshold, isStarted);
         
-        // 显示提示信息
-        if (!isStarted) {
-            renderer.render(snake, food, score, false);
-            // 在画面底部显示提示
-            std::cout << "\nPress WASD to start the game...\n";
-        } else {
-            renderer.render(snake, food, score, isPaused);
-        }
-        
-        Sleep(frameDelay);
+        next_Game_Tick += SKIP_TICKS;
+        sleep_Time = next_Game_Tick - GetTickCount();
+        if (sleep_Time > 0) Sleep(sleep_Time);
     }
     
-    // 游戏结束显示
+    // 游戏结束画面
     system("cls");
-    std::cout << "\n\n\n";
-    std::cout << "     **********************************\n";
-    std::cout << "     *                                *\n";
-    std::cout << "     *         GAME OVER!             *\n";
-    std::cout << "     *                                *\n";
-    std::cout << "     *   Final Score: " << score << " *\n";
-    std::cout << "     *                                *\n";
-    std::cout << "     **********************************\n\n";
-    std::cout << "     Press R to restart or any other key to exit...\n";
     
-    // 等待用户按键
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    SetConsoleTextAttribute(h, 12);
+    
+    int borderWidth = width + 2;
+    
+    // 顶部边框
+    for (int x = 0; x < borderWidth; x++) cout << "□";
+    cout << endl;
+    
+    // 空行
+    cout << "□";
+    for (int x = 0; x < borderWidth - 2; x++) cout << " ";
+    cout << "□" << endl;
+    
+    // 标题（居中）
+    string title = "GAME OVER";
+    cout << "□";
+    int leftPad = (borderWidth - 2 - title.length()) / 2;
+    for (int i = 0; i < leftPad; i++) cout << " ";
+    cout << title;
+    int rightPad = borderWidth - 2 - leftPad - title.length();
+    for (int i = 0; i < rightPad; i++) cout << " ";
+    cout << "□" << endl;
+    
+    // 空行
+    cout << "□";
+    for (int x = 0; x < borderWidth - 2; x++) cout << " ";
+    cout << "□" << endl;
+    
+    // 得分（居中）
+    string scoreStr = "最终得分：" + to_string(score);
+    cout << "□";
+    leftPad = (borderWidth - 2 - scoreStr.length()) / 2;
+    for (int i = 0; i < leftPad; i++) cout << " ";
+    cout << scoreStr;
+    rightPad = borderWidth - 2 - leftPad - scoreStr.length();
+    for (int i = 0; i < rightPad; i++) cout << " ";
+    cout << "□" << endl;
+    
+    // 难度（居中）
+    string diffStr = "最高难度：" + to_string(difficultyLevel);
+    cout << "□";
+    leftPad = (borderWidth - 2 - diffStr.length()) / 2;
+    for (int i = 0; i < leftPad; i++) cout << " ";
+    cout << diffStr;
+    rightPad = borderWidth - 2 - leftPad - diffStr.length();
+    for (int i = 0; i < rightPad; i++) cout << " ";
+    cout << "□" << endl;
+    
+    // 空行
+    cout << "□";
+    for (int x = 0; x < borderWidth - 2; x++) cout << " ";
+    cout << "□" << endl;
+    
+    // 提示（居中）
+    string tipStr = "按 R 重新开始  按任意键退出";
+    cout << "□";
+    leftPad = (borderWidth - 2 - tipStr.length()) / 2;
+    for (int i = 0; i < leftPad; i++) cout << " ";
+    cout << tipStr;
+    rightPad = borderWidth - 2 - leftPad - tipStr.length();
+    for (int i = 0; i < rightPad; i++) cout << " ";
+    cout << "□" << endl;
+    
+    // 空行
+    cout << "□";
+    for (int x = 0; x < borderWidth - 2; x++) cout << " ";
+    cout << "□" << endl;
+    
+    // 底部边框
+    for (int x = 0; x < borderWidth; x++) cout << "□";
+    cout << endl;
+    
+    SetConsoleTextAttribute(h, 7);
+    
     int ch = _getch();
-    
     if (ch == 'r' || ch == 'R') {
-        // 重新开始游戏
         reset();
-        
-        // 清空输入缓冲区
-        while (_kbhit()) {
-            _getch();
-        }
-        
-        // 重新运行游戏
         run();
     }
-    // 否则直接退出函数，程序结束
 }

@@ -2,39 +2,24 @@
 #include <fstream>
 #include <iostream>
 #include <windows.h>
-#include <sys/stat.h>
-
-#ifdef _WIN32
 #include <direct.h>
-#define mkdir _mkdir
-#endif
+
+using namespace std;
+
+void createSavesFolder() {
+    _mkdir("saves");
+}
 
 bool GameState::saveToFile(const std::string& filename) const {
-    // 获取当前工作目录
-    char currentDir[256];
-    GetCurrentDirectoryA(256, currentDir);
-    std::cout << "当前目录: " << currentDir << std::endl;
+    createSavesFolder();
     
-    // 创建 saves 文件夹（如果不存在）
-    mkdir("saves");
+    string fullPath = "saves/" + filename;
     
-    // 构建完整路径
-    std::string fullPath = "saves/" + filename;
-    if (filename.find("/") == std::string::npos && filename.find("\\") == std::string::npos) {
-        fullPath = "saves/" + filename;
-    } else {
-        fullPath = filename;
-    }
-    
-    std::cout << "保存路径: " << fullPath << std::endl;
-    
-    std::ofstream file(fullPath, std::ios::binary);
+    ofstream file(fullPath, ios::binary);
     if (!file.is_open()) {
-        std::cerr << "错误：无法创建存档文件 " << fullPath << std::endl;
         return false;
     }
     
-    // 写入数据
     size_t snakeSize = snakeBody.size();
     file.write(reinterpret_cast<const char*>(&snakeSize), sizeof(snakeSize));
     for (const auto& p : snakeBody) {
@@ -48,19 +33,14 @@ bool GameState::saveToFile(const std::string& filename) const {
     file.write(reinterpret_cast<const char*>(&height), sizeof(height));
     
     file.close();
-    std::cout << "游戏已保存到: " << fullPath << std::endl;
     return true;
 }
 
-bool GameState::loadFromFile(const std::string& filename) {
-    std::string fullPath = "saves/" + filename;
-    if (filename.find("/") != std::string::npos || filename.find("\\") != std::string::npos) {
-        fullPath = filename;
-    }
+bool GameState::loadFromFile(const std::string& filename) {  // 去掉 const
+    string fullPath = "saves/" + filename;
     
-    std::ifstream file(fullPath, std::ios::binary);
+    ifstream file(fullPath, ios::binary);
     if (!file.is_open()) {
-        std::cerr << "无法读取存档文件: " << fullPath << std::endl;
         return false;
     }
     
@@ -81,7 +61,6 @@ bool GameState::loadFromFile(const std::string& filename) {
     file.read(reinterpret_cast<char*>(&height), sizeof(height));
     
     file.close();
-    std::cout << "游戏已从存档加载: " << fullPath << std::endl;
     return true;
 }
 

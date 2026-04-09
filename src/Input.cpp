@@ -10,6 +10,18 @@ Input::Input() {
 void Input::update() {
     if (_kbhit()) {
         int key = _getch();
+        
+        // 处理方向键（双字节）
+        if (key == 224) {
+            key = _getch();
+            switch(key) {
+                case 72: key = 'w'; break;  // 上箭头
+                case 80: key = 's'; break;  // 下箭头
+                case 75: key = 'a'; break;  // 左箭头
+                case 77: key = 'd'; break;  // 右箭头
+            }
+        }
+        
         if (key >= 'a' && key <= 'z') {
             keyState[key] = true;
         } else if (key >= 'A' && key <= 'Z') {
@@ -19,19 +31,19 @@ void Input::update() {
 }
 
 Direction Input::getDirection() {
-    if (keyState['a'] || keyState['A']) {
+    if (keyState['a']) {
         keyState['a'] = false;
         return Direction::LEFT;
     }
-    if (keyState['d'] || keyState['D']) {
+    if (keyState['d']) {
         keyState['d'] = false;
         return Direction::RIGHT;
     }
-    if (keyState['w'] || keyState['W']) {
+    if (keyState['w']) {
         keyState['w'] = false;
         return Direction::UP;
     }
-    if (keyState['s'] || keyState['S']) {
+    if (keyState['s']) {
         keyState['s'] = false;
         return Direction::DOWN;
     }
@@ -39,7 +51,7 @@ Direction Input::getDirection() {
 }
 
 bool Input::isExitPressed() {
-    if (keyState['x'] || keyState['X']) {
+    if (keyState['x']) {
         keyState['x'] = false;
         return true;
     }
@@ -47,7 +59,7 @@ bool Input::isExitPressed() {
 }
 
 bool Input::isPausePressed() {
-    if (keyState['p'] || keyState['P']) {
+    if (keyState['p']) {
         keyState['p'] = false;
         return true;
     }
@@ -55,7 +67,7 @@ bool Input::isPausePressed() {
 }
 
 bool Input::isSavePressed() {
-    if (keyState['o'] || keyState['O']) {
+    if (keyState['o']) {
         keyState['o'] = false;
         return true;
     }
@@ -63,8 +75,16 @@ bool Input::isSavePressed() {
 }
 
 bool Input::isLoadPressed() {
-    if (keyState['l'] || keyState['L']) {
+    if (keyState['l']) {
         keyState['l'] = false;
+        return true;
+    }
+    return false;
+}
+
+bool Input::isStartPressed() {
+    if (keyState['1']) {
+        keyState['1'] = false;
         return true;
     }
     return false;

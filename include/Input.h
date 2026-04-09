@@ -13,4 +13,5 @@ public:
     bool isPausePressed();
     bool isSavePressed();
     bool isLoadPressed();
+    bool isStartPressed();
 };

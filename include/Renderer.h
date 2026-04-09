@@ -8,11 +8,13 @@ private:
     int width, height;
     std::string backBuffer;
     
-    void buildBuffer(const Snake& snake, const Food& food, int score, bool isPaused);
+    void buildBuffer(const Snake& snake, const Food& food, int score, bool isPaused,
+                     int difficultyLevel, int moveThreshold, bool isStarted);
     void renderBuffer();
     
 public:
     Renderer(int w = 20, int h = 20);
-    void render(const Snake& snake, const Food& food, int score, bool isPaused);
+    void render(const Snake& snake, const Food& food, int score, bool isPaused,
+                int difficultyLevel, int moveThreshold, bool isStarted);
     void clear();
 };

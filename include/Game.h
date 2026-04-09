@@ -17,7 +17,11 @@ private:
     int height;
     bool isGameOver;
     bool isPaused;
-    bool isStarted;  
+    bool isStarted;
+    
+    int difficultyLevel;
+    int moveCounter;
+    int moveThreshold;
     
     void update();
     void checkCollisions();
@@ -25,6 +29,7 @@ private:
     void saveGame();
     void loadGame();
     void reset();
+    void updateDifficulty();
     
 public:
     Game(int w = 20, int h = 20);

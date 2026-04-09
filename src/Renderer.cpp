@@ -2,85 +2,114 @@
 #include <iostream>
 #include <windows.h>
 
-Renderer::Renderer(int w, int h) : width(w), height(h) {
-    // 隐藏光标
-    HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
-    CONSOLE_CURSOR_INFO cursorInfo;
-    GetConsoleCursorInfo(console, &cursorInfo);
-    cursorInfo.bVisible = false;
-    SetConsoleCursorInfo(console, &cursorInfo);
-}
+using namespace std;
 
-void Renderer::buildBuffer(const Snake& snake, const Food& food, int score, bool isPaused) {
+Renderer::Renderer(int w, int h) : width(w), height(h) {}
+
+void Renderer::buildBuffer(const Snake& snake, const Food& food, int score, bool isPaused,
+                           int difficultyLevel, int moveThreshold, bool isStarted) {
     backBuffer.clear();
     
-    // 添加分数和状态信息
-    backBuffer += "Score: " + std::to_string(score) + "\n";
-    if (isPaused) {
-        backBuffer += "PAUSED - Press P to resume\n";
-    }
-    backBuffer += "Controls: WASD (move), P (pause), O (save), L (load), X (exit)\n";
+    int borderWidth = width + 2;
     
     // 顶部边框
-    for (int i = 0; i < width; i++) {
-        backBuffer += "#";
-    }
+    for (int x = 0; x < borderWidth; x++) backBuffer += "□";
     backBuffer += "\n";
     
     // 游戏区域
     for (int y = 0; y < height; y++) {
-        backBuffer += "#";
-        
+        backBuffer += "□";
         for (int x = 0; x < width; x++) {
             bool drawn = false;
-            
-            // 检查是否是蛇身
-            for (const auto& segment : snake.getBody()) {
-                if (segment.x == x && segment.y == y) {
-                    if (segment.x == snake.getHead().x && segment.y == snake.getHead().y) {
-                        backBuffer += "O";
-                    } else {
-                        backBuffer += "o";
-                    }
-                    drawn = true;
-                    break;
-                }
-            }
-            
-            // 检查是否是食物
-            if (!drawn && food.getPosition().x == x && food.getPosition().y == y) {
-                backBuffer += "F";
+            if (snake.getHead().x == x && snake.getHead().y == y) {
+                backBuffer += "●";
                 drawn = true;
             }
-            
-            // 空白
-            if (!drawn) {
-                backBuffer += " ";
+            else {
+                for (const auto& segment : snake.getBody()) {
+                    if (segment.x == x && segment.y == y) {
+                        backBuffer += "○";
+                        drawn = true;
+                        break;
+                    }
+                }
             }
+            if (!drawn && food.getPosition().x == x && food.getPosition().y == y) {
+                backBuffer += "☆";
+                drawn = true;
+            }
+            if (!drawn) backBuffer += " ";
         }
-        
-        backBuffer += "#\n";
+        backBuffer += "□\n";
     }
     
     // 底部边框
-    for (int i = 0; i < width; i++) {
-        backBuffer += "#";
+    for (int x = 0; x < borderWidth; x++) backBuffer += "□";
+    backBuffer += "\n";
+    
+    // 分隔线
+    for (int x = 0; x < borderWidth; x++) backBuffer += "□";
+    backBuffer += "\n";
+    
+    // 得分
+    backBuffer += "□  得分：" + to_string(score);
+    int padding = borderWidth - 9 - to_string(score).length();
+    for (int i = 0; i < padding; i++) backBuffer += " ";
+    backBuffer += "□\n";
+    
+    // 难度
+    string diffLine = "□  难度等级：" + to_string(difficultyLevel) + "  |  移动频率：" + to_string(moveThreshold) + "帧/次";
+    backBuffer += diffLine;
+    padding = borderWidth - diffLine.length() + 1;
+    for (int i = 0; i < padding; i++) backBuffer += " ";
+    backBuffer += "□\n";
+    
+    // 分隔线
+    for (int x = 0; x < borderWidth; x++) backBuffer += "□";
+    backBuffer += "\n";
+    
+    // 操作提示
+    backBuffer += "□  按 P 暂停 | O 保存 | L 加载 | X 退出";
+    padding = borderWidth - 37;
+    for (int i = 0; i < padding; i++) backBuffer += " ";
+    backBuffer += "□\n";
+    
+    // 状态提示
+    if (!isStarted) {
+        backBuffer += "□  按 WASD 开始游戏";
+        padding = borderWidth - 21;
+        for (int i = 0; i < padding; i++) backBuffer += " ";
+        backBuffer += "□\n";
+    } else if (isPaused) {
+        backBuffer += "□  游戏暂停，按 P 继续";
+        padding = borderWidth - 23;
+        for (int i = 0; i < padding; i++) backBuffer += " ";
+        backBuffer += "□\n";
     }
+    
+    // 底部边框
+    for (int x = 0; x < borderWidth; x++) backBuffer += "□";
     backBuffer += "\n";
 }
+
 void Renderer::renderBuffer() {
-    // 移动到控制台左上角
-    COORD cursorPosition;
-    cursorPosition.X = 0;
-    cursorPosition.Y = 0;
-    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), cursorPosition);
+    HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
     
-    // 一次性输出整个缓冲区
-    std::cout << backBuffer;
+    // 光标移动到左上角
+    COORD topLeft = {0, 0};
+    SetConsoleCursorPosition(hConsole, topLeft);
+    
+    // 输出内容
+    cout << backBuffer;
+    cout.flush();
+    
+    // 关键：再次将光标移动到左上角，防止滚动
+    SetConsoleCursorPosition(hConsole, topLeft);
 }
 
-void Renderer::render(const Snake& snake, const Food& food, int score, bool isPaused) {
-    buildBuffer(snake, food, score, isPaused);
+void Renderer::render(const Snake& snake, const Food& food, int score, bool isPaused,
+                      int difficultyLevel, int moveThreshold, bool isStarted) {
+    buildBuffer(snake, food, score, isPaused, difficultyLevel, moveThreshold, isStarted);
     renderBuffer();
 }
 
